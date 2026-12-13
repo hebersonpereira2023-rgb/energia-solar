@@ -1,0 +1,192 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Energia Solar</title><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* uma coluna: economia, fluxo, plano do dia */
+:root{--bg:#f3f6f5;--card:#fff;--fg:#12231f;--mut:#566a65;--line:#d8e2df;--acc:#0b6b57;--onacc:#fff;--sun:#c77d00;--load:#2f6fd0;--bat:#178a5a;--grid:#8a4fc0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1514;--card:#152120;--fg:#e6f0ed;--mut:#9bb1ab;--line:#29403b;--acc:#4fd1b0;--onacc:#06211b;--sun:#f2b33d;--load:#6ea8ff;--bat:#4cc98c;--grid:#c08bf0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1514;--card:#152120;--fg:#e6f0ed;--mut:#9bb1ab;--line:#29403b;--acc:#4fd1b0;--onacc:#06211b;--sun:#f2b33d;--load:#6ea8ff;--bat:#4cc98c;--grid:#c08bf0;color-scheme:dark}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);font:15px/1.55 Inter,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+h1,h2,.big{font-family:"Space Grotesk",system-ui,sans-serif;margin:0;text-wrap:balance}h1{font-size:24px}h2{font-size:17px}
+.big{font-size:44px;line-height:1.1;color:var(--acc);font-variant-numeric:tabular-nums}
+.mut{color:var(--mut);font-size:13px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.demo{border:1px dashed var(--sun);border-radius:8px;padding:8px 12px;font-size:13px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;min-width:0}
+button{cursor:pointer}button[aria-pressed="true"],button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=range]{padding:0;border:0;width:100%;accent-color:var(--acc)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kv b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.kv span{font-size:13px;color:var(--mut)}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--fg);font:12px Inter,sans-serif}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+ul.l{list-style:none;margin:0;padding:0;display:grid;gap:10px}ul.l li{border-top:1px solid var(--line);padding-top:10px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:start}
+</style>
+<main>
+<header><h1>Energia Solar</h1><p class="mut">Versão 1: monitora e recomenda. Não altera nada no seu equipamento.</p></header>
+<div class="demo">Protótipo com dados de exemplo. Nenhum equipamento está conectado; troque os valores pelos seus em “Conta e leituras”.</div>
+<nav id="nav"><button data-t="home" aria-pressed="true">Início</button><button data-t="eq" aria-pressed="false">Equipamentos</button><button data-t="cfg" aria-pressed="false">Conta e leituras</button></nav>
+<p class="mut" id="status" role="status"></p>
+
+<div id="home" style="display:grid;gap:16px;grid-template-columns:minmax(0,1fr)">
+<section class="card"><h2>Quanto economizei neste mês?</h2><div class="big" id="eco"></div><p class="mut" id="ecoSub"></p><div class="cols" id="kpis"></div>
+<details><summary>Como foi calculado</summary><p class="mut" id="calc"></p></details></section>
+
+<section class="card"><h2>Histórico mês a mês</h2><p id="alerta" class="demo" hidden></p>
+<svg id="hchart" viewBox="0 0 360 160" role="img" aria-label="Geração solar por mês em kWh"></svg>
+<ul class="l" id="hist"></ul></section>
+
+<section class="card"><h2>Fluxo de energia (dia simulado)</h2>
+<label>Hora: <b id="hl"></b><input type="range" id="hora" min="0" max="23" value="12"></label>
+<svg id="flow" viewBox="0 0 360 250" role="img" aria-label="Fluxo entre painéis, bateria, casa e rede"></svg></section>
+
+<section class="card"><h2>Modo Economia Inteligente</h2>
+<div class="cols"><label>Previsão do tempo (simulada)<select id="tempo"><option value="1">Sol</option><option value="0.55">Nublado</option><option value="0.22">Chuva</option></select></label>
+<label>Bateria à meia-noite: <b id="socl"></b><input type="range" id="soc" min="10" max="100" value="35"></label></div>
+<div class="leg"><span><i style="background:var(--sun)"></i>Solar (kW)</span><span><i style="background:var(--load)"></i>Consumo (kW)</span><span><i style="background:var(--bat)"></i>Bateria (%)</span></div>
+<svg id="chart" viewBox="0 0 360 200" role="img" aria-label="Produção, consumo e bateria por hora"></svg>
+<ul class="l" id="recs"></ul></section>
+</div>
+
+<div id="eq" hidden style="display:grid;gap:16px;grid-template-columns:minmax(0,1fr)">
+<section class="card"><h2>Meus equipamentos</h2><ul class="l" id="lista"></ul></section>
+<form class="card" id="fEq"><h2>Adicionar equipamento</h2><p class="mut">Qualquer marca pode ser cadastrada. A leitura automática depende de o fabricante liberar o acesso e de um conector, que ainda não existe neste protótipo.</p>
+<div class="cols"><label>Tipo<select id="tipo"><option value="paineis">Painéis (kWp)</option><option value="inversor">Inversor (kW)</option><option value="bateria">Bateria (kWh)</option><option value="medidor">Medidor</option></select></label>
+<label>Fabricante<input id="fab" required maxlength="40"></label><label>Modelo<input id="mod" maxlength="40"></label>
+<label>Capacidade<input id="cap" type="number" min="0" step="0.1" value="0"></label>
+<label>Forma de integração<select id="con"><option>SunSpec Modbus</option><option>Modbus do fabricante</option><option>API do fabricante</option><option selected>Entrada manual</option></select></label></div>
+<button class="pri">Adicionar equipamento</button></form>
+</div>
+
+<div id="cfg" hidden style="display:grid;gap:16px;grid-template-columns:minmax(0,1fr)">
+<section class="card"><h2>Leituras do mês (kWh)</h2><div class="cols">
+<label>Geração solar<input id="ger" type="number" min="0"></label><label>Injetada na rede<input id="inj" type="number" min="0"></label><label>Consumida da rede<input id="imp" type="number" min="0"></label></div>
+<div class="cols"><label>Mês dessas leituras<input id="mes" type="month"></label><button type="button" class="pri" id="guardar">Salvar mês no histórico</button></div>
+<p class="mut" id="hmsg" role="status">Preencha também a sua conta de luz abaixo antes de salvar.</p></section>
+<section class="card"><h2>Minha conta de luz</h2><div class="cols">
+<label>Tarifa com impostos (R$/kWh)<input id="tar" type="number" min="0" step="0.01"></label>
+<label>Fio B (R$/kWh)<input id="fiob" type="number" min="0" step="0.01"></label>
+<label>Ligação<select id="fase"><option value="30">Monofásica</option><option value="50">Bifásica</option><option value="100">Trifásica</option></select></label>
+<label>Regra de compensação<select id="regra"><option value="nova">Paga parte do Fio B (Lei 14.300)</option><option value="antiga">Direito adquirido (até 2045)</option></select></label>
+<label>Modalidade<select id="mod2"><option value="conv">Convencional</option><option value="branca">Tarifa Branca (ponta 18h–21h)</option></select></label></div>
+<p class="mut">Tarifa e Fio B são exemplos. Confira os valores da sua distribuidora.</p></section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const NS={conta:{ger:270,inj:150,imp:110,tar:0.95,fiob:0.28,fase:"50",regra:"nova",mod2:"conv"},hist:[],
+equip:[{tipo:"paineis",fab:"Exemplo",mod:"Arranjo 10 x 550 W",cap:5.5,con:"Entrada manual"},{tipo:"inversor",fab:"Exemplo",mod:"Híbrido 5 kW",cap:5,con:"SunSpec Modbus"},{tipo:"bateria",fab:"Exemplo",mod:"LiFePO4",cap:10,con:"Entrada manual"}]};
+let S=JSON.parse(JSON.stringify(NS)),ref=null,dirty=false;
+const n=(v,d=0)=>v.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const brl=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const cap=t=>S.equip.filter(e=>e.tipo===t).reduce((a,e)=>a+(+e.cap||0),0);
+const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+
+function economia(c=S.conta,y=new Date().getFullYear()){
+ const ger=+c.ger||0,inj=Math.min(+c.inj||0,ger),imp=+c.imp||0,tar=+c.tar||0;
+ const pct=c.regra==="antiga"?0:({2023:.15,2024:.3,2025:.45,2026:.6,2027:.75,2028:.9}[y]??.9);
+ const cons=ger-inj+imp,comp=Math.min(inj,imp),enc=comp*(+c.fiob||0)*pct,min=+c.fase*tar;
+ const calc=(imp-comp)*tar+enc,com=Math.max(calc,min),sem=Math.max(cons*tar,min);
+ return{cons,comp,enc,min,com,sem,pct,y,eco:sem-com,cred:inj-comp,auto:ger-inj,usouMin:min>calc}
+}
+function desenhaEco(){
+ const r=economia();$("eco").textContent=brl(r.eco);
+ $("ecoSub").textContent="Estimativa parcial de "+new Date().toLocaleDateString("pt-BR",{month:"long",year:"numeric"})+", sem iluminação pública e bandeiras.";
+ $("kpis").replaceChildren(...[["Sem solar",brl(r.sem)],["Com solar",brl(r.com)],["Consumo",n(r.cons)+" kWh"],["Usado direto ou via bateria",n(r.auto)+" kWh"],["Créditos para depois",n(r.cred)+" kWh"]].map(([k,v])=>{const d=el("div",null,"kv");d.append(el("b",v),el("span",k));return d}));
+ $("calc").textContent=`Sem solar: ${n(r.cons)} kWh x tarifa. Com solar: ${n(r.comp)} kWh compensados, com ${n(r.pct*100)}% do Fio B em ${r.y} (${brl(r.enc)}), mais o que não foi compensado.`+(r.usouMin?` Como o resultado ficou abaixo do custo de disponibilidade, vale o mínimo de ${brl(r.min)}.`:"")+" Os créditos não entram na economia até serem usados. O ICMS sobre a energia compensada varia por estado e não está detalhado.";
+}
+const LOAD=[.3,.25,.25,.25,.3,.5,1,1.3,.8,.6,.6,.8,1.1,.8,.6,.6,.8,1.2,2,2.4,2,1.4,.8,.5];
+function simula(){
+ const kwp=cap("paineis"),bk=cap("bateria"),inv=cap("inversor")||kwp,f=+$("tempo").value,branca=S.conta.mod2==="branca";
+ let e=bk*$("soc").value/100;const res=bk*.1,H=[];
+ for(let h=0;h<24;h++){
+  const sol=h>=6&&h<18?Math.min(inv,kwp*.8*f*Math.sin(Math.PI*(h-5.5)/12)):0,load=LOAD[h];
+  let ch=0,dis=0,d=sol-load;
+  if(d>0)ch=Math.min(d,bk-e,3);
+  else if(!branca||(h>=18&&h<21)||h>=21)dis=Math.min(-d,Math.max(0,e-res),3);
+  e+=ch-dis;
+  H.push({sol,load,ch,dis,exp:Math.max(0,d-ch),imp:Math.max(0,-d-dis),soc:bk?e/bk*100:0});
+ }
+ return{H,bk,kwp,f,branca};
+}
+function desenhaFluxo(s){
+ const h=+$("hora").value,x=s.H[h];$("hl").textContent=h+"h";
+ const node=(cx,cy,t,v,c)=>`<rect x="${cx-55}" y="${cy-26}" width="110" height="52" rx="10" style="fill:var(--card);stroke:var(${c});stroke-width:2"/><text x="${cx}" y="${cy-5}" text-anchor="middle">${t}</text><text x="${cx}" y="${cy+14}" text-anchor="middle" style="font-weight:600">${v}</text>`;
+ const link=(x1,y1,x2,y2,p,c,lx,ly)=>{const on=p>.05;return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:var(${on?c:"--line"});stroke-width:${on?3:1.5};stroke-dasharray:${on?"7 5":"none"}"/>`+(on?`<circle cx="${x1+(x2-x1)*.8}" cy="${y1+(y2-y1)*.8}" r="5" style="fill:var(${c})"/><text x="${lx}" y="${ly}" text-anchor="middle">${n(p,1)} kW</text>`:"")};
+ const imp=x.imp>.05;
+ $("flow").innerHTML=link(180,56,180,99,x.sol,"--sun",218,82) +(x.ch>.05?link(150,151,75,199,x.ch,"--bat",85,165):link(75,199,150,151,x.dis,"--bat",85,165))
+ +(imp?link(285,199,210,151,x.imp,"--grid",275,165):link(210,151,285,199,x.exp,"--grid",275,165))
+ +node(180,30,"Painéis",n(x.sol,1)+" kW","--sun")+node(180,125,"Casa",n(x.load,1)+" kW","--load")
+ +node(75,222,"Bateria",s.bk?n(x.soc)+"%":"sem bateria","--bat")+node(285,222,"Rede",imp?"comprando":x.exp>.05?"exportando":"sem troca","--grid");
+}
+function desenhaPlano(s){
+ $("socl").textContent=$("soc").value+"%";
+ const max=Math.max(3,...s.H.map(x=>Math.max(x.sol,x.load))),X=h=>30+h*13.8,Y=v=>170-v/max*155;
+ const line=(fn,c,dash)=>`<polyline fill="none" style="stroke:var(${c});stroke-width:2.5;stroke-dasharray:${dash||"none"}" points="${s.H.map((x,h)=>X(h)+","+fn(x)).join(" ")}"/>`;
+ let g="";for(let v=0;v<=max;v+=Math.ceil(max/4))g+=`<line x1="30" x2="348" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="24" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+ for(const h of[0,6,12,18,23])g+=`<text x="${X(h)}" y="190" text-anchor="middle">${h}h</text>`;
+ $("chart").innerHTML=g+line(x=>Y(x.sol),"--sun")+line(x=>Y(x.load),"--load")+(s.bk?line(x=>170-x.soc/100*155,"--bat","5 4"):"");
+ const soma=k=>s.H.reduce((a,x)=>a+x[k],0),sobra=s.H.map((x,h)=>x.sol-x.load>1?h:-1).filter(h=>h>=0),R=[];
+ if(!s.kwp)R.push(["Cadastre seus painéis","Sem a potência em kWp não há como prever a produção."]);
+ else R.push([`Produção esperada: ${n(soma("sol"),1)} kWh`,`Consumo previsto de ${n(soma("load"),1)} kWh, com base em um perfil de exemplo.`]);
+ if(sobra.length)R.push([`Ligue lavadora e bomba entre ${sobra[0]}h e ${sobra.at(-1)+1}h`,S.conta.regra==="nova"?"Nesse período há sobra solar. Usar na hora evita pagar Fio B sobre energia que iria e voltaria.":"Nesse período há sobra solar para usar na hora."]);
+ else if(s.kwp)R.push(["Adie o que puder","A previsão não mostra sobra solar relevante hoje."]);
+ if(s.bk){
+  R.push(s.branca?["Guarde a bateria para 18h–21h","É o horário de ponta da Tarifa Branca, quando a energia da rede custa mais."]:["Use a bateria à noite","Com tarifa convencional o preço não muda por hora, então a bateria serve para aproveitar a sobra solar."]);
+  if(s.branca&&s.f<.5)R.push(["Considere carregar a bateria de madrugada","Com chuva prevista, carregar fora da ponta pode compensar. Confirme antes se o inversor e a distribuidora permitem."]);
+ }
+ R.push([`Exportação prevista: ${n(soma("exp"),1)} kWh · compra: ${n(soma("imp"),1)} kWh`,"Só recomendação. Ajustes automáticos ficam para uma próxima versão, com a sua autorização."]);
+ $("recs").replaceChildren(...R.map(([t,p])=>{const li=el("li");li.append(el("b",t),el("p",p,"mut"));return li}));
+}
+function lista(){
+ const nomes={paineis:["Painéis","kWp"],inversor:["Inversor","kW"],bateria:["Bateria","kWh"],medidor:["Medidor",""]};
+ $("lista").replaceChildren(...S.equip.map((e,i)=>{const[t,u]=nomes[e.tipo]||["Equipamento",""];const li=el("li",null,"row"),d=el("div");
+  d.append(el("b",`${t}: ${e.fab} ${e.mod}`),el("p",(u?`${n(+e.cap||0,1)} ${u} · `:"")+(e.con==="Entrada manual"?"Entrada manual":e.con+" · aguardando conector"),"mut"));
+  const b=el("button","Remover");b.onclick=()=>{S.equip.splice(i,1);muda()};li.append(d,b);return li}));
+ if(!S.equip.length)$("lista").append(el("li","Nenhum equipamento. Adicione o primeiro abaixo."));
+}
+const nomeMes=(m,f="short")=>new Date(m+"-15T12:00").toLocaleDateString("pt-BR",{month:f,year:f==="short"?"2-digit":"numeric"});
+const porDia=r=>{const[a,m]=r.mes.split("-");return (+r.conta.ger||0)/new Date(+a,+m,0).getDate()};
+function historico(){
+ const H=[...S.hist].sort((a,b)=>a.mes.localeCompare(b.mes));
+ $("hist").replaceChildren(...[...H].reverse().map(r=>{const e=economia(r.conta,+r.mes.slice(0,4)),li=el("li",null,"row"),d=el("div");
+  d.append(el("b",`${nomeMes(r.mes,"long")}: ${brl(e.eco)} de economia`),el("p",`Geração ${n(+r.conta.ger||0)} kWh · injetada ${n(+r.conta.inj||0)} kWh · da rede ${n(+r.conta.imp||0)} kWh`,"mut"));
+  const b=el("button","Remover");b.onclick=()=>{if(!confirm("Remover "+nomeMes(r.mes,"long")+" do histórico?"))return;S.hist=S.hist.filter(x=>x.mes!==r.mes);muda()};li.append(d,b);return li}));
+ if(!H.length)$("hist").append(el("li","Nenhum mês salvo. Vá em “Conta e leituras” e salve o primeiro."));
+ const U=H.slice(-12),max=Math.max(1,...U.map(r=>+r.conta.ger||0)),w=360/Math.max(6,U.length);
+ $("hchart").toggleAttribute("hidden",!U.length);
+ $("hchart").style.display=U.length?"":"none";
+ $("hchart").innerHTML=U.map((r,i)=>{const v=+r.conta.ger||0,h=v/max*110,x=i*w;return `<rect x="${x+w*.18}" y="${135-h}" width="${w*.64}" height="${h}" rx="3" style="fill:var(--sun)"/><text x="${x+w/2}" y="${130-h}" text-anchor="middle" style="font-size:10px">${n(v)}</text><text x="${x+w/2}" y="152" text-anchor="middle" style="font-size:9px">${r.mes.slice(5)}/${r.mes.slice(2,4)}</text>`}).join("");
+ const ult=H.at(-1);let msg="";
+ if(ult){const[a,m]=ult.mes.split("-"),ano=H.find(r=>r.mes===(a-1)+"-"+m),ref=ano||H.at(-2);
+  if(ref&&porDia(ref)>0){const q=1-porDia(ult)/porDia(ref);
+   if(q>=.2)msg=`A geração média por dia em ${nomeMes(ult.mes,"long")} ficou ${n(q*100)}% abaixo de ${nomeMes(ref.mes,"long")}. `+(ano?"Vale verificar sujeira, sombra ou falhas no inversor.":"Pode ser a época do ano ou o tempo; se não for, verifique sujeira, sombra ou falhas no inversor.")}}
+ $("alerta").textContent=msg;$("alerta").hidden=!msg;
+}
+function render(){lista();historico();desenhaEco();const s=simula();desenhaFluxo(s);desenhaPlano(s)}
+let t;
+function muda(){dirty=true;render();clearTimeout(t);t=setTimeout(salva,700)}
+let fila=Promise.resolve();
+function salva(){
+ const snap=JSON.parse(JSON.stringify(S));
+ if(!ref){try{localStorage.setItem("solar",JSON.stringify(snap))}catch(e){}return}
+ fila=fila.then(()=>ref.set(snap)).then(()=>$("status").textContent="Salvo.").catch(()=>$("status").textContent="Não foi possível salvar. A alteração vale só enquanto a página estiver aberta.");
+}
+for(const k of Object.keys(NS.conta)){const i=$(k);i.value=S.conta[k];i.addEventListener("input",()=>{S.conta[k]=i.value;muda()})}
+for(const k of["hora","tempo","soc"])$(k).addEventListener("input",()=>{const s=simula();desenhaFluxo(s);desenhaPlano(s)});
+$("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;for(const x of $("nav").children){x.setAttribute("aria-pressed",x===b);$(x.dataset.t).hidden=x!==b;$(x.dataset.t).style.display=x===b?"grid":"none"}};
+$("eq").style.display=$("cfg").style.display="none";
+$("fEq").onsubmit=e=>{e.preventDefault();S.equip.push({tipo:$("tipo").value,fab:$("fab").value.trim(),mod:$("mod").value.trim(),cap:+$("cap").value||0,con:$("con").value});$("fab").value=$("mod").value="";muda()};
+function carrega(d){if(!d||dirty)return;S={conta:{...NS.conta,...d.conta},hist:Array.isArray(d.hist)?d.hist:[],equip:Array.isArray(d.equip)?JSON.parse(JSON.stringify(d.equip)):S.equip};for(const k in NS.conta)$(k).value=S.conta[k];render()}
+{const d=new Date();d.setDate(0);$("mes").value=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
+$("guardar").onclick=()=>{const m=$("mes").value;if(!/^\d{4}-\d{2}$/.test(m)){$("hmsg").textContent="Escolha o mês.";return}
+ if(S.hist.some(r=>r.mes===m)&&!confirm(nomeMes(m,"long")+" já está salvo. Substituir?"))return;
+ S.hist=S.hist.filter(r=>r.mes!==m).concat({mes:m,conta:{...S.conta}});muda();$("hmsg").textContent=nomeMes(m,"long")+" salvo no histórico. Veja em Início."};
+render();
+try{carrega(JSON.parse(localStorage.getItem("solar")))}catch(e){}
+</script>
+
+</body></html>
